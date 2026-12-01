@@ -1,5 +1,30 @@
 import mongoose from 'mongoose'
 
+const attachmentSchema = new mongoose.Schema(
+  {
+    url: {
+      type: String,
+      required: true,
+      validate: {
+        validator: (value) => {
+          try {
+            return new URL(value).protocol === 'https:'
+          } catch {
+            return false
+          }
+        },
+        message: 'Attachment URLs must use HTTPS.',
+      },
+    },
+    publicId: { type: String, required: true, trim: true, maxlength: 255 },
+    originalName: { type: String, required: true, trim: true, maxlength: 160 },
+    format: { type: String, enum: ['jpg', 'png', 'webp'], required: true },
+    bytes: { type: Number, required: true, min: 1, max: 5 * 1024 * 1024 },
+    uploadedAt: { type: Date, required: true, default: Date.now },
+  },
+  { timestamps: false },
+)
+
 const taskSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 80 },
@@ -25,6 +50,14 @@ const taskSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
       default: undefined,
+    },
+    attachments: {
+      type: [attachmentSchema],
+      default: [],
+      validate: {
+        validator: (attachments) => attachments.length <= 5,
+        message: 'A task can have at most 5 attachments.',
+      },
     },
   },
   {

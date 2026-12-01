@@ -12,11 +12,13 @@
     "test": "vitest run --pool=forks --maxWorkers=1"
   },
   "dependencies": {
+    "cloudinary": "^2.11.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^5.1.0",
     "helmet": "^8.1.0",
     "mongoose": "^8.19.1",
+    "multer": "^2.5.0",
     "zod": "^4.1.12"
   },
   "devDependencies": {

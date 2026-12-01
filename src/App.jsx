@@ -8,7 +8,9 @@ import Analytics from './components/Analytics.jsx'
 import {
   createTask as createTaskRequest,
   deleteTask as deleteTaskRequest,
+  deleteTaskAttachment as deleteTaskAttachmentRequest,
   fetchTasks,
+  uploadTaskAttachments,
   updateTask as updateTaskRequest,
 } from './services/taskApi.js'
 import './App.css'
@@ -69,12 +71,26 @@ function App() {
     })
   }, [activePage, search, tasks])
 
-  const handleTaskCreated = async (task) => {
+  const handleTaskCreated = async (task, files = []) => {
     const savedTask = await createTaskRequest(task)
     setTasks((currentTasks) => [savedTask, ...currentTasks])
     setTaskError('')
-    setToast('Task created successfully.')
+    let attachmentError = ''
+    if (files.length) {
+      try {
+        const taskWithAttachments = await uploadTaskAttachments(savedTask.id, files)
+        setTasks((currentTasks) =>
+          currentTasks.map((currentTask) =>
+            currentTask.id === savedTask.id ? taskWithAttachments : currentTask,
+          ),
+        )
+      } catch (error) {
+        attachmentError = `Task created, but attachments could not be uploaded: ${error.message}`
+      }
+    }
+    setToast(attachmentError ? 'Task created successfully.' : 'Task created successfully.')
     window.setTimeout(() => setToast(''), 3500)
+    return { attachmentError }
   }
 
   const updateTaskStatus = async (taskId, status) => {
@@ -102,6 +118,22 @@ function App() {
       setTasks((currentTasks) => currentTasks.filter((task) => task.id !== taskId))
     } catch (error) {
       setTaskError(error.message || 'The task could not be deleted.')
+    } finally {
+      setActionTaskId(null)
+    }
+  }
+
+  const deleteTaskAttachment = async (taskId, attachmentId) => {
+    if (actionTaskId) return
+    setActionTaskId(taskId)
+    setTaskError('')
+    try {
+      const updatedTask = await deleteTaskAttachmentRequest(taskId, attachmentId)
+      setTasks((currentTasks) =>
+        currentTasks.map((task) => (task.id === taskId ? updatedTask : task)),
+      )
+    } catch (error) {
+      setTaskError(error.message || 'The attachment could not be deleted.')
     } finally {
       setActionTaskId(null)
     }
@@ -269,6 +301,7 @@ function App() {
                       task={task}
                       onStatusChange={updateTaskStatus}
                       onDelete={deleteTask}
+                      onAttachmentDelete={deleteTaskAttachment}
                       disabled={actionTaskId !== null}
                     />
                   ))}

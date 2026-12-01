@@ -12,6 +12,7 @@ const uiStatuses = {
 }
 const categories = new Set(['Product', 'Design', 'Engineering', 'Marketing', 'Operations'])
 const priorities = new Set(['low', 'medium', 'high'])
+const attachmentFormats = new Set(['jpg', 'png', 'webp'])
 
 function mapTask(task) {
   if (
@@ -23,10 +24,34 @@ function mapTask(task) {
     !categories.has(task.category) ||
     !priorities.has(task.priority) ||
     !Object.hasOwn(uiStatuses, task.status) ||
-    (task.dueDate !== null && (typeof task.dueDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(task.dueDate)))
+    (task.dueDate !== null && (typeof task.dueDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(task.dueDate))) ||
+    !Array.isArray(task.attachments)
   ) {
     throw new Error('The task API returned data in an unexpected format.')
   }
+
+  const attachments = task.attachments.map((attachment) => {
+    if (
+      !attachment ||
+      typeof attachment.id !== 'string' ||
+      typeof attachment.url !== 'string' ||
+      !attachment.url.startsWith('https://') ||
+      typeof attachment.originalName !== 'string' ||
+      !attachmentFormats.has(attachment.format) ||
+      !Number.isSafeInteger(attachment.bytes) ||
+      attachment.bytes < 1
+    ) {
+      throw new Error('The task API returned invalid attachment metadata.')
+    }
+
+    return {
+      id: attachment.id,
+      url: attachment.url,
+      originalName: attachment.originalName,
+      format: attachment.format,
+      bytes: attachment.bytes,
+    }
+  })
 
   return {
     id: task.id,
@@ -36,6 +61,7 @@ function mapTask(task) {
     priority: `${task.priority[0].toUpperCase()}${task.priority.slice(1)}`,
     status: uiStatuses[task.status],
     dueDate: task.dueDate || '',
+    attachments,
   }
 }
 
@@ -104,4 +130,42 @@ export async function updateTask(taskId, changes) {
 
 export async function deleteTask(taskId) {
   await request(`/tasks/${encodeURIComponent(taskId)}`, { method: 'DELETE' })
+}
+
+export async function uploadTaskAttachments(taskId, files) {
+  const formData = new FormData()
+  for (const file of files) formData.append('attachments', file)
+
+  const response = await fetch(
+    `${getApiBaseUrl()}/tasks/${encodeURIComponent(taskId)}/attachments`,
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      body: formData,
+    },
+  )
+
+  let result
+  try {
+    result = await response.json()
+  } catch {
+    throw new Error('The attachment API returned an invalid response.')
+  }
+
+  if (!response.ok || result?.success !== true) {
+    throw new Error(
+      typeof result?.message === 'string'
+        ? result.message
+        : `Attachment upload failed (HTTP ${response.status}).`,
+    )
+  }
+  return mapTask(result.data)
+}
+
+export async function deleteTaskAttachment(taskId, attachmentId) {
+  const result = await request(
+    `/tasks/${encodeURIComponent(taskId)}/attachments/${encodeURIComponent(attachmentId)}`,
+    { method: 'DELETE' },
+  )
+  return mapTask(result.data)
 }

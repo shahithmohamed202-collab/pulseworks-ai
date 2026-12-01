@@ -40,6 +40,8 @@ npm run dev
 The API starts on port 8000 only after connecting to MongoDB. Configure
 `MONGODB_URI` in `pulseworks-backend\.env`; the example URI targets a local
 MongoDB database. The application does not seed or create fake users/tasks.
+Configure Cloudinary values for task image uploads; they are not required to
+start the API or run the mocked test suite.
 
 ### Frontend (PowerShell, separate terminal)
 
@@ -64,6 +66,9 @@ configured external JSON API.
 | `pulseworks-backend/.env` | `NODE_ENV` | Environment mode |
 | `pulseworks-backend/.env` | `MONGODB_URI` | MongoDB connection string |
 | `pulseworks-backend/.env` | `FRONTEND_ORIGINS` | Comma-separated CORS origin allowlist |
+| `pulseworks-backend/.env` | `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
+| `pulseworks-backend/.env` | `CLOUDINARY_API_KEY` | Cloudinary server-side API key |
+| `pulseworks-backend/.env` | `CLOUDINARY_API_SECRET` | Cloudinary server-side API secret |
 
 Both `.env` files are ignored by Git. Vite embeds `VITE_` variables in frontend
 code, so never put credentials or API secrets in them.
@@ -93,7 +98,8 @@ include a `pagination` object. Errors use
 | DELETE | `/api/tasks/:id` | Delete |
 
 Task fields: `title`, `description`, `category`, `status`, `priority`,
-`dueDate`, and optional `assignedTo`. Allowed statuses are `pending`,
+`dueDate`, optional `assignedTo`, and server-managed attachment metadata.
+Normal task create/update payloads cannot set attachments. Allowed statuses are `pending`,
 `in-progress`, and `completed`; priorities are `low`, `medium`, and `high`.
 `dueDate` is an optional `YYYY-MM-DD` value.
 
@@ -125,6 +131,26 @@ Example response:
 List filters accept `status`, `priority`, and `category`; pagination uses
 `page` and `limit` (maximum 100). Sort fields are `createdAt`, `dueDate`,
 `title`, `status`, and `priority`, with `order=asc|desc`.
+
+### Task attachments
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/tasks/:id/attachments` | Upload one or more task images in multipart field `attachments` |
+| DELETE | `/api/tasks/:id/attachments/:attachmentId` | Remove a specific task image |
+
+Uploads accept JPEG/JPG, PNG, and WebP files only. Each file is limited to 5 MB
+and each task can hold at most 5 attachments. The backend checks the extension,
+MIME type, and file signature, then uploads through the server to Cloudinary
+folder `pulseworks-ai/task-attachments`. MongoDB stores HTTPS URLs and image
+metadata only; image bytes are not stored in the database.
+
+Create a Cloudinary account, copy its cloud name, API key, and API secret into
+`pulseworks-backend\.env`, and keep these credentials server-side. The API
+secret must never be copied into root `.env`, frontend environment variables,
+or source code. Attachment upload tests mock Cloudinary and do not require
+credentials. The `MONGODB_URI` in that same local file must target your local
+development database.
 
 ### Users
 

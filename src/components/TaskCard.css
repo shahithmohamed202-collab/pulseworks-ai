@@ -154,6 +154,72 @@
   font-size: 10px;
 }
 
+.task-attachments {
+  margin-top: 12px;
+  display: grid;
+  gap: 7px;
+}
+
+.task-attachments > strong {
+  color: #77768b;
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.task-attachment-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.task-attachment {
+  position: relative;
+  width: 64px;
+  height: 54px;
+}
+
+.task-attachment-link,
+.task-attachment-link img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.task-attachment-link img {
+  object-fit: cover;
+  background: #f5f4f8;
+  border: 1px solid #eeedf3;
+  border-radius: 6px;
+}
+
+.task-attachment-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 19px;
+  height: 19px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: #c45454;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.task-attachment-remove:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.task-attachments-empty {
+  color: #aaa9b7;
+  font-size: 9px;
+}
+
 .task-delete-button {
   width: 29px;
   height: 29px;

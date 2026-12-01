@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import multer from 'multer'
 import { ZodError } from 'zod'
 
 function getErrorDetails(error) {
@@ -19,6 +20,16 @@ function getErrorDetails(error) {
 
   if (error?.type === 'entity.too.large') {
     return { status: 413, message: 'Request body is too large.', errors: [] }
+  }
+
+  if (error instanceof multer.MulterError) {
+    if (error.code === 'LIMIT_FILE_SIZE') {
+      return { status: 413, message: 'Each image must be 5 MB or smaller.', errors: [] }
+    }
+    if (error.code === 'LIMIT_FILE_COUNT') {
+      return { status: 400, message: 'A request can include at most 5 images.', errors: [] }
+    }
+    return { status: 400, message: 'Invalid multipart upload. Use the attachments field for images.', errors: [] }
   }
 
   if (error?.code === 11000) {
@@ -44,9 +55,14 @@ function getErrorDetails(error) {
   const isClientError = Number.isInteger(error?.status) &&
     error.status >= 400 &&
     error.status < 500
+  const isExplicitServerError = Number.isInteger(error?.status) &&
+    error.status >= 500 &&
+    error.status <= 599
   return {
-    status: isClientError ? error.status : 500,
-    message: isClientError ? error.message : 'An unexpected server error occurred.',
+    status: isClientError || isExplicitServerError ? error.status : 500,
+    message: isClientError || error?.safeMessage
+      ? error.message
+      : 'An unexpected server error occurred.',
     errors: error?.issues?.map?.((issue) => ({
       path: issue.path?.join?.('.') || '',
       message: issue.message,

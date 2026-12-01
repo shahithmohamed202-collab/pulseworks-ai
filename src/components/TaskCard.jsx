@@ -9,8 +9,15 @@ function formatDueDate(value) {
   )
 }
 
-function TaskCard({ task, onStatusChange, onDelete, disabled = false }) {
+function TaskCard({
+  task,
+  onStatusChange,
+  onDelete,
+  onAttachmentDelete,
+  disabled = false,
+}) {
   const isComplete = task.status === 'Completed'
+  const attachments = task.attachments || []
 
   return (
     <article className={`task-card${isComplete ? ' task-card-completed' : ''}`}>
@@ -37,6 +44,38 @@ function TaskCard({ task, onStatusChange, onDelete, disabled = false }) {
             {task.status}
           </span>
           <span className="task-due-date"><Icon name="calendar" size={14} /> Due {formatDueDate(task.dueDate)}</span>
+        </div>
+        <div className="task-attachments">
+          <strong>Attachments</strong>
+          {attachments.length ? (
+            <div className="task-attachment-list">
+              {attachments.map((attachment) => (
+                <div className="task-attachment" key={attachment.id}>
+                  <a
+                    className="task-attachment-link"
+                    href={attachment.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Open ${attachment.originalName}`}
+                  >
+                    <img src={attachment.url} alt={attachment.originalName} loading="lazy" />
+                  </a>
+                  <button
+                    type="button"
+                    className="task-attachment-remove"
+                    onClick={() => onAttachmentDelete(task.id, attachment.id)}
+                    disabled={disabled}
+                    aria-label={`Remove attachment ${attachment.originalName}`}
+                    title={`Remove ${attachment.originalName}`}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <span className="task-attachments-empty">No attachments</span>
+          )}
         </div>
       </div>
       <button

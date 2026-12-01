@@ -4,6 +4,10 @@ const categories = ['Product', 'Design', 'Engineering', 'Marketing', 'Operations
 const priorities = ['low', 'medium', 'high']
 const statuses = ['pending', 'in-progress', 'completed']
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Must be a valid ObjectId.')
+const attachmentParams = z.strictObject({
+  id: objectId,
+  attachmentId: objectId,
+})
 
 const dueDate = z
   .string()
@@ -40,6 +44,8 @@ export const updateTaskSchema = z.strictObject({
 export const taskIdParamsSchema = z.strictObject({
   id: objectId,
 })
+
+export const taskAttachmentParamsSchema = attachmentParams
 
 export const taskListQuerySchema = z.strictObject({
   page: z.coerce.number().int().min(1).default(1),
