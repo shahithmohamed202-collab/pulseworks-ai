@@ -16,15 +16,18 @@ function TaskForm({ onTaskCreated, onCancel }) {
   const [values, setValues] = useState(emptyTask)
   const [errors, setErrors] = useState({})
   const [success, setSuccess] = useState('')
+  const [requestError, setRequestError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const updateField = (event) => {
     const { name, value } = event.target
     setValues((current) => ({ ...current, [name]: value }))
     setErrors((current) => ({ ...current, [name]: undefined }))
     setSuccess('')
+    setRequestError('')
   }
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
     const result = taskSchema.safeParse(values)
     if (!result.success) {
@@ -38,10 +41,18 @@ function TaskForm({ onTaskCreated, onCancel }) {
       return
     }
 
-    onTaskCreated(result.data)
-    setValues(emptyTask)
-    setErrors({})
-    setSuccess('Your task has been added to the workspace.')
+    setIsSubmitting(true)
+    setRequestError('')
+    try {
+      await onTaskCreated(result.data)
+      setValues(emptyTask)
+      setErrors({})
+      setSuccess('Your task has been added to the workspace.')
+    } catch (error) {
+      setRequestError(error.message || 'The task could not be saved.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -152,8 +163,11 @@ function TaskForm({ onTaskCreated, onCancel }) {
         </div>
         <div className="form-actions form-field-wide">
           <p className="form-feedback" role="status">{success}</p>
+          {requestError && <p className="field-error form-field-wide" role="alert">{requestError}</p>}
           <button type="button" className="secondary-button" onClick={onCancel}>Cancel</button>
-          <button type="submit" className="primary-button">Create task</button>
+          <button type="submit" className="primary-button" disabled={isSubmitting}>
+            {isSubmitting ? 'Saving…' : 'Create task'}
+          </button>
         </div>
       </form>
     </section>

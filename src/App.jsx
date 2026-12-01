@@ -1,50 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import SystemBanner from './components/SystemBanner.jsx'
 import Navbar from './components/Navbar.jsx'
 import Sidebar from './components/Sidebar.jsx'
 import TaskCard from './components/TaskCard.jsx'
 import TaskForm from './components/TaskForm.jsx'
 import Analytics from './components/Analytics.jsx'
+import {
+  createTask as createTaskRequest,
+  deleteTask as deleteTaskRequest,
+  fetchTasks,
+  updateTask as updateTaskRequest,
+} from './services/taskApi.js'
 import './App.css'
-
-const initialTasks = [
-  {
-    id: 1,
-    title: 'Finalize onboarding flow',
-    description: 'Review the latest onboarding screens and confirm the handoff states.',
-    category: 'Design',
-    priority: 'High',
-    status: 'In progress',
-    dueDate: '2026-11-29',
-  },
-  {
-    id: 2,
-    title: 'Prepare Q4 product update',
-    description: 'Gather launch notes and key product metrics for the customer update.',
-    category: 'Marketing',
-    priority: 'Medium',
-    status: 'To do',
-    dueDate: '2026-12-02',
-  },
-  {
-    id: 3,
-    title: 'Review API documentation',
-    description: 'Check the new endpoint examples for accuracy and consistency.',
-    category: 'Engineering',
-    priority: 'Low',
-    status: 'To do',
-    dueDate: '2026-12-04',
-  },
-  {
-    id: 4,
-    title: 'Ship workspace permissions',
-    description: 'Verify role-based access and merge the final permissions updates.',
-    category: 'Engineering',
-    priority: 'High',
-    status: 'Completed',
-    dueDate: '2026-11-25',
-  },
-]
 
 const pageCopy = {
   Dashboard: ['Good morning, Alex', 'Here’s what’s happening across your workspace today.'],
@@ -61,12 +28,35 @@ const todayLabel = new Intl.DateTimeFormat(undefined, {
 }).format(new Date()).toUpperCase()
 
 function App() {
-  const [tasks, setTasks] = useState(initialTasks)
+  const [tasks, setTasks] = useState([])
+  const [tasksLoading, setTasksLoading] = useState(true)
+  const [tasksLoadError, setTasksLoadError] = useState('')
+  const [taskError, setTaskError] = useState('')
+  const [actionTaskId, setActionTaskId] = useState(null)
+  const [reloadTasks, setReloadTasks] = useState(0)
   const [activePage, setActivePage] = useState('Dashboard')
   const [search, setSearch] = useState('')
   const [showTaskForm, setShowTaskForm] = useState(false)
   const [showSidebar, setShowSidebar] = useState(false)
   const [toast, setToast] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchTasks(controller.signal)
+      .then((loadedTasks) => {
+        setTasks(loadedTasks)
+        setTasksLoadError('')
+        setTasksLoading(false)
+      })
+      .catch((error) => {
+        if (error.name !== 'AbortError') {
+          setTasksLoadError(error.message || 'Tasks could not be loaded.')
+          setTasksLoading(false)
+        }
+      })
+
+    return () => controller.abort()
+  }, [reloadTasks])
 
   const visibleTasks = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -79,20 +69,42 @@ function App() {
     })
   }, [activePage, search, tasks])
 
-  const handleTaskCreated = (task) => {
-    setTasks((currentTasks) => [{ ...task, id: Date.now() }, ...currentTasks])
+  const handleTaskCreated = async (task) => {
+    const savedTask = await createTaskRequest(task)
+    setTasks((currentTasks) => [savedTask, ...currentTasks])
+    setTaskError('')
     setToast('Task created successfully.')
     window.setTimeout(() => setToast(''), 3500)
   }
 
-  const updateTaskStatus = (taskId, status) => {
-    setTasks((currentTasks) =>
-      currentTasks.map((task) => (task.id === taskId ? { ...task, status } : task)),
-    )
+  const updateTaskStatus = async (taskId, status) => {
+    if (actionTaskId) return
+    setActionTaskId(taskId)
+    setTaskError('')
+    try {
+      const savedTask = await updateTaskRequest(taskId, { status })
+      setTasks((currentTasks) =>
+        currentTasks.map((task) => (task.id === taskId ? savedTask : task)),
+      )
+    } catch (error) {
+      setTaskError(error.message || 'The task could not be updated.')
+    } finally {
+      setActionTaskId(null)
+    }
   }
 
-  const deleteTask = (taskId) => {
-    setTasks((currentTasks) => currentTasks.filter((task) => task.id !== taskId))
+  const deleteTask = async (taskId) => {
+    if (actionTaskId) return
+    setActionTaskId(taskId)
+    setTaskError('')
+    try {
+      await deleteTaskRequest(taskId)
+      setTasks((currentTasks) => currentTasks.filter((task) => task.id !== taskId))
+    } catch (error) {
+      setTaskError(error.message || 'The task could not be deleted.')
+    } finally {
+      setActionTaskId(null)
+    }
   }
 
   const [title, description] = pageCopy[activePage]
@@ -165,6 +177,7 @@ function App() {
                   <strong>
                     {tasks.filter((task) => {
                       if (task.status === 'Completed') return false
+                      if (!task.dueDate) return false
                       const [year, month, day] = task.dueDate.split('-').map(Number)
                       const due = Date.UTC(year, month - 1, day)
                       const now = new Date()
@@ -187,6 +200,7 @@ function App() {
           )}
 
           {toast && <p className="toast-message" role="status">{toast}</p>}
+          {taskError && <p className="toast-message" role="alert">{taskError}</p>}
 
           {activePage === 'Settings' ? (
             <section className="settings-card">
@@ -227,7 +241,27 @@ function App() {
                   </select>
                 </label>
               </div>
-              {visibleTasks.length > 0 ? (
+              {tasksLoading ? (
+                <div className="empty-state" aria-busy="true" role="status">
+                  <p>Loading tasks…</p>
+                </div>
+              ) : tasksLoadError ? (
+                <div className="empty-state" role="alert">
+                  <h3>Tasks are unavailable</h3>
+                  <p>{tasksLoadError}</p>
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => {
+                      setTasksLoading(true)
+                      setTasksLoadError('')
+                      setReloadTasks((count) => count + 1)
+                    }}
+                  >
+                    Retry loading tasks
+                  </button>
+                </div>
+              ) : visibleTasks.length > 0 ? (
                 <div className="task-list">
                   {visibleTasks.map((task) => (
                     <TaskCard
@@ -235,6 +269,7 @@ function App() {
                       task={task}
                       onStatusChange={updateTaskStatus}
                       onDelete={deleteTask}
+                      disabled={actionTaskId !== null}
                     />
                   ))}
                 </div>

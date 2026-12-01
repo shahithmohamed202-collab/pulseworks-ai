@@ -2,13 +2,14 @@ import Icon from './Icon.jsx'
 import './TaskCard.css'
 
 function formatDueDate(value) {
+  if (!value) return 'No due date'
   const [year, month, day] = value.split('-').map(Number)
   return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(
     new Date(year, month - 1, day),
   )
 }
 
-function TaskCard({ task, onStatusChange, onDelete }) {
+function TaskCard({ task, onStatusChange, onDelete, disabled = false }) {
   const isComplete = task.status === 'Completed'
 
   return (
@@ -18,6 +19,7 @@ function TaskCard({ task, onStatusChange, onDelete }) {
         className={`task-check${isComplete ? ' task-check-checked' : ''}`}
         aria-label={isComplete ? `Reopen ${task.title}` : `Complete ${task.title}`}
         onClick={() => onStatusChange(task.id, isComplete ? 'To do' : 'Completed')}
+        disabled={disabled}
       >
         {isComplete ? <Icon name="check" size={14} /> : null}
       </button>
@@ -42,6 +44,7 @@ function TaskCard({ task, onStatusChange, onDelete }) {
         className="task-delete-button"
         aria-label={`Delete ${task.title}`}
         onClick={() => onDelete(task.id)}
+        disabled={disabled}
       >
         <Icon name="trash" size={16} />
       </button>
