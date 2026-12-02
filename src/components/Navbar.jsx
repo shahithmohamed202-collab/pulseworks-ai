@@ -2,9 +2,15 @@ import { useState } from 'react'
 import Icon from './Icon.jsx'
 import './Navbar.css'
 
-function Navbar({ search, onSearchChange, onMenuClick, onHomeClick }) {
+function Navbar({ search, onSearchChange, onMenuClick, onHomeClick, user, onLogout }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
+  const initials = user.name
+    .split(/\s+/)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase()
 
   return (
     <header className="navbar">
@@ -50,18 +56,23 @@ function Navbar({ search, onSearchChange, onMenuClick, onHomeClick }) {
           <button
             type="button"
             className="profile-button"
-            aria-label="Alex Morgan, account profile"
+            aria-label={`${user.name}, ${user.role} account profile`}
             aria-expanded={profileOpen}
             onClick={() => setProfileOpen((open) => !open)}
           >
-            <span className="avatar">AM</span>
-            <span className="profile-copy"><strong>Alex Morgan</strong><small>Workspace admin</small></span>
+            <span className="avatar">{initials}</span>
+            <span className="profile-copy"><strong>{user.name}</strong><small>{user.role}</small></span>
             <span className="profile-chevron" aria-hidden="true">⌄</span>
           </button>
           {profileOpen && (
             <div className="profile-popover" role="status">
-              <span className="avatar">AM</span>
-              <span><strong>Alex Morgan</strong><small>alex@pulseworks.ai</small></span>
+              <span className="avatar">{initials}</span>
+              <span className="profile-details">
+                <strong>{user.name}</strong>
+                <small>{user.email}</small>
+                <small className="profile-role">{user.role}</small>
+                <button type="button" className="profile-logout" onClick={onLogout}>Sign out</button>
+              </span>
             </div>
           )}
         </div>

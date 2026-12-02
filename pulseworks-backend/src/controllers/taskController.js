@@ -46,22 +46,28 @@ function pagination(page, limit, total) {
   return { page, limit, total, totalPages: Math.ceil(total / limit) }
 }
 
+function taskAccessFilter(user, filter = {}) {
+  return user.role === 'admin' ? filter : { ...filter, createdBy: user.id }
+}
+
 export async function createTask(req, res) {
   const values = { ...req.validated.body }
   if (values.dueDate) values.dueDate = new Date(`${values.dueDate}T00:00:00.000Z`)
+  values.createdBy = req.user.id
   const task = await Task.create(values)
   res.status(201).json({ success: true, data: publicTask(task) })
 }
 
 export async function listTasks(req, res) {
   const { page, limit, sortBy, order, ...filters } = req.validated.query
+  const accessFilter = taskAccessFilter(req.user, filters)
   const [tasks, total] = await Promise.all([
-    Task.find(filters)
-      .select('title description category status priority dueDate assignedTo attachments createdAt updatedAt')
+    Task.find(accessFilter)
+      .select('title description category status priority dueDate assignedTo attachments createdBy createdAt updatedAt')
       .sort({ [sortBy]: order === 'asc' ? 1 : -1 })
       .skip((page - 1) * limit)
       .limit(limit),
-    Task.countDocuments(filters),
+    Task.countDocuments(accessFilter),
   ])
   res.json({
     success: true,
@@ -71,8 +77,8 @@ export async function listTasks(req, res) {
 }
 
 export async function getTask(req, res) {
-  const task = await Task.findById(req.validated.params.id)
-    .select('title description category status priority dueDate assignedTo attachments createdAt updatedAt')
+  const task = await Task.findOne(taskAccessFilter(req.user, { _id: req.validated.params.id }))
+    .select('title description category status priority dueDate assignedTo attachments createdBy createdAt updatedAt')
   if (!task) {
     return res.status(404).json({ success: false, message: 'Task not found.', errors: [] })
   }
@@ -82,8 +88,8 @@ export async function getTask(req, res) {
 export async function updateTask(req, res) {
   const values = { ...req.validated.body }
   if (values.dueDate) values.dueDate = new Date(`${values.dueDate}T00:00:00.000Z`)
-  const task = await Task.findByIdAndUpdate(
-    req.validated.params.id,
+  const task = await Task.findOneAndUpdate(
+    taskAccessFilter(req.user, { _id: req.validated.params.id }),
     values,
     { new: true, runValidators: true, context: 'query', strict: 'throw' },
   )
@@ -94,7 +100,9 @@ export async function updateTask(req, res) {
 }
 
 export async function deleteTask(req, res) {
-  const task = await Task.findById(req.validated.params.id).select('attachments')
+  const task = await Task.findOne(
+    taskAccessFilter(req.user, { _id: req.validated.params.id }),
+  ).select('attachments')
   if (!task) {
     return res.status(404).json({ success: false, message: 'Task not found.', errors: [] })
   }
@@ -103,7 +111,9 @@ export async function deleteTask(req, res) {
     await Promise.all(task.attachments.map((attachment) => deleteTaskAttachment(attachment.publicId)))
   }
 
-  const deletedTask = await Task.findByIdAndDelete(req.validated.params.id)
+  const deletedTask = await Task.findOneAndDelete(
+    taskAccessFilter(req.user, { _id: req.validated.params.id }),
+  )
   if (!deletedTask) {
     return res.status(404).json({ success: false, message: 'Task not found.', errors: [] })
   }
@@ -112,7 +122,8 @@ export async function deleteTask(req, res) {
 
 export async function uploadTaskAttachments(req, res) {
   const taskId = req.validated.params.id
-  const task = await Task.findById(taskId).select('attachments')
+  const task = await Task.findOne(taskAccessFilter(req.user, { _id: taskId }))
+    .select('attachments')
   if (!task) {
     throw controllerError('Task not found.', 404, 'TASK_NOT_FOUND')
   }
@@ -141,12 +152,12 @@ export async function uploadTaskAttachments(req, res) {
   let updatedTask
   try {
     updatedTask = await Task.findOneAndUpdate(
-      { _id: taskId, 'attachments.4': { $exists: false } },
+      taskAccessFilter(req.user, { _id: taskId, 'attachments.4': { $exists: false } }),
       { $push: { attachments: { $each: uploaded } } },
       { new: true, runValidators: true, strict: 'throw' },
     )
     if (!updatedTask) {
-      const taskStillExists = await Task.exists({ _id: taskId })
+      const taskStillExists = await Task.exists(taskAccessFilter(req.user, { _id: taskId }))
       throw controllerError(
         taskStillExists ? 'A task can have at most 5 attachments.' : 'Task not found.',
         taskStillExists ? 400 : 404,
@@ -174,12 +185,12 @@ export async function uploadTaskAttachments(req, res) {
 export async function deleteTaskAttachmentById(req, res) {
   const { id: taskId, attachmentId } = req.validated.params
   const task = await Task.findOne({
-    _id: taskId,
+    ...taskAccessFilter(req.user, { _id: taskId }),
     'attachments._id': attachmentId,
   }).select('attachments')
 
   if (!task) {
-    const taskExists = await Task.exists({ _id: taskId })
+    const taskExists = await Task.exists(taskAccessFilter(req.user, { _id: taskId }))
     return res.status(404).json({
       success: false,
       message: taskExists ? 'Attachment not found.' : 'Task not found.',
@@ -194,7 +205,7 @@ export async function deleteTaskAttachmentById(req, res) {
 
   await deleteTaskAttachment(attachment.publicId)
   const updatedTask = await Task.findOneAndUpdate(
-    { _id: taskId, 'attachments._id': attachmentId },
+    taskAccessFilter(req.user, { _id: taskId, 'attachments._id': attachmentId }),
     { $pull: { attachments: { _id: attachmentId } } },
     { new: true, runValidators: true, strict: 'throw' },
   )

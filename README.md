@@ -69,6 +69,8 @@ configured external JSON API.
 | `pulseworks-backend/.env` | `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
 | `pulseworks-backend/.env` | `CLOUDINARY_API_KEY` | Cloudinary server-side API key |
 | `pulseworks-backend/.env` | `CLOUDINARY_API_SECRET` | Cloudinary server-side API secret |
+| `pulseworks-backend/.env` | `JWT_SECRET` | HMAC key for signed sessions (at least 32 bytes) |
+| `pulseworks-backend/.env` | `ADMIN_BOOTSTRAP_SECRET` | One-time secret used to create the initial administrator (at least 32 bytes) |
 
 Both `.env` files are ignored by Git. Vite embeds `VITE_` variables in frontend
 code, so never put credentials or API secrets in them.
@@ -89,6 +91,11 @@ include a `pagination` object. Errors use
 
 ### Tasks
 
+All task endpoints require an authenticated session cookie. Members can create,
+list, update, delete, and attach images to their own tasks. Administrators can
+manage every task. Tasks created before this change have no owner and are
+visible only to administrators.
+
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/api/tasks` | Create |
@@ -107,7 +114,8 @@ Normal task create/update payloads cannot set attachments. Allowed statuses are 
 Invoke-RestMethod -Method Post `
   -Uri http://localhost:8000/api/tasks `
   -ContentType 'application/json' `
-  -Body '{"title":"Plan release","description":"Prepare notes","category":"Product","status":"pending","priority":"medium","dueDate":"2026-12-10"}'
+  -Body '{"title":"Plan release","description":"Prepare notes","category":"Product","status":"pending","priority":"medium","dueDate":"2026-12-10"}' `
+  -WebSession $pulseworksSession
 ```
 
 Example response:
@@ -156,31 +164,65 @@ development database.
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/api/users` | Create profile |
-| GET | `/api/users` | List profiles (pagination, sorting) |
-| GET | `/api/users/:id` | Get profile |
-| PUT | `/api/users/:id` | Update name/email |
-| DELETE | `/api/users/:id` | Delete profile |
+| POST | `/api/auth/register` | Register a member and sign in |
+| POST | `/api/auth/login` | Sign in |
+| POST | `/api/auth/logout` | Clear the session cookie |
+| GET | `/api/auth/me` | Return the current authenticated profile |
+| POST | `/api/auth/bootstrap-admin` | Create the first administrator using the bootstrap secret |
+| POST | `/api/users` | Admin-only user creation |
+| GET | `/api/users` | Admin-only user list |
+| GET | `/api/users/:id` | Admin-only user lookup |
+| PUT | `/api/users/:id` | Admin-only profile or role update |
+| DELETE | `/api/users/:id` | Admin-only user deletion |
 
-Users have `name`, normalized `email`, and a default `user` role. API callers
-cannot set or change roles. This task intentionally does not implement
-authentication, passwords, or authorization. The unauthenticated User CRUD
-routes are for local development/assignment use and **must be protected with
-authentication and authorization before any public deployment**.
+Public registration always creates a `member`; it rejects client-supplied
+roles. Passwords are hashed with Node.js `scrypt`. Login and registration
+return a signed JWT in an HttpOnly, SameSite=Lax cookie; the JWT secret is
+server-only. The cookie is marked Secure in production and expires after one
+hour. Logout clears it.
+
+Set distinct, random values for `JWT_SECRET` and `ADMIN_BOOTSTRAP_SECRET` in
+`pulseworks-backend\.env`; each must be at least 32 bytes. Generate them
+locally, for example with `openssl rand -base64 48`. Never put either secret
+in the frontend environment or source control. With the backend running, use
+the bootstrap secret once to create the initial administrator:
+
+```powershell
+$bootstrapSecret = 'the-value-from-pulseworks-backend-.env'
+$body = @{
+  name = 'Workspace Admin'
+  email = 'admin@example.com'
+  password = 'choose-a-unique-password'
+  bootstrapSecret = $bootstrapSecret
+} | ConvertTo-Json
+Invoke-RestMethod -Method Post `
+  -Uri http://localhost:8000/api/auth/bootstrap-admin `
+  -ContentType 'application/json' `
+  -Body $body `
+  -SessionVariable pulseworksSession
+```
+
+The bootstrap endpoint is one-use and refuses to run once an administrator is
+present. Use the returned PowerShell session variable to call protected
+endpoints. Existing legacy `user` roles are interpreted as `member`; members
+cannot access user-management endpoints.
 
 ## Security
 
 - Helmet is applied globally, including a restrictive API Content Security
   Policy, referrer policy, and standard security headers; Express disclosure
   headers are disabled.
-- CORS allows only explicit origins from `FRONTEND_ORIGINS`. The defaults are
-  `http://localhost:5173` and `http://localhost:5174`; credentialed and wildcard
-  CORS are not enabled.
+- CORS allows credentialed requests only from explicit origins in
+  `FRONTEND_ORIGINS`. The defaults are `http://localhost:5173` and
+  `http://localhost:5174`; wildcard CORS is rejected.
 - Zod strict schemas reject unexpected fields and validate params/query/body.
 - Input strings are trimmed, email addresses are normalized, and `$` operator,
   dotted, and prototype-sensitive keys are rejected.
 - Database updates use validated field allowlists, and Mongoose schemas are
   strict. User responses omit MongoDB internals.
+- Authenticated user identity is loaded from MongoDB for each request; JWT role
+  claims are not trusted. Admin-only user routes and member task ownership are
+  enforced on the API. The final administrator cannot be deleted or demoted.
 - API text values are treated as plain text by the React UI (normal React text
   interpolation; no HTML injection). Consumers must keep rendering them as
   text and must not inject task/user strings as HTML.
@@ -209,6 +251,6 @@ npm run build
 
 The API requires a separately running MongoDB service and a configured
 `MONGODB_URI`; this repository does not bundle MongoDB or seed records.
-User-management endpoints are deliberately unauthenticated and unsuitable for
-public exposure until authorization is added. Analytics remains connected to
-the configured external JSON API and is not derived from MongoDB task records.
+Existing tasks without an owner require an administrator to manage. Analytics
+remains connected to the configured external JSON API and is not derived from
+MongoDB task records.

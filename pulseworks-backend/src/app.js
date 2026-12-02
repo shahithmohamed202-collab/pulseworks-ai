@@ -3,6 +3,7 @@ import express from 'express'
 import helmet from 'helmet'
 import taskRoutes from './routes/taskRoutes.js'
 import userRoutes from './routes/userRoutes.js'
+import authRoutes from './routes/authRoutes.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import { notFound } from './middleware/notFound.js'
 
@@ -38,7 +39,7 @@ export function createApp() {
     referrerPolicy: { policy: 'no-referrer' },
   }))
   app.use(cors({
-    credentials: false,
+    credentials: true,
     optionsSuccessStatus: 204,
     origin(origin, callback) {
       if (!origin || allowedOrigins.has(origin)) {
@@ -56,6 +57,7 @@ export function createApp() {
   app.get('/api/health', (_req, res) => {
     res.json({ success: true, data: { status: 'ok' } })
   })
+  app.use('/api/auth', authRoutes)
   app.use('/api/tasks', taskRoutes)
   app.use('/api/users', userRoutes)
   app.use(notFound)

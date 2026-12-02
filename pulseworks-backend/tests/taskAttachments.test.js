@@ -17,12 +17,17 @@ const mocks = vi.hoisted(() => ({
     findByIdAndDelete: vi.fn(),
     exists: vi.fn(),
   },
+  User: {
+    findById: vi.fn(),
+  },
 }))
 
 vi.mock('cloudinary', () => ({ v2: mocks.cloudinary }))
 vi.mock('../src/models/Task.js', () => ({ default: mocks.Task }))
+vi.mock('../src/models/User.js', () => ({ default: mocks.User }))
 
 import { createApp } from '../src/app.js'
+import { signAuthToken } from '../src/services/authService.js'
 
 const app = createApp()
 const taskId = '64b000000000000000000001'
@@ -100,7 +105,12 @@ function attachImage(testRequest, image, { name = image.name, mime = image.mime,
 }
 
 function startUpload() {
-  return request(app).post(`/api/tasks/${taskId}/attachments`)
+  return authorizedRequest('post', `/api/tasks/${taskId}/attachments`)
+}
+
+function authorizedRequest(method, path) {
+  const token = signAuthToken(taskId)
+  return request(app)[method](path).set('Cookie', `pulseworks_session=${token}`)
 }
 
 beforeEach(() => {
@@ -109,16 +119,27 @@ beforeEach(() => {
   process.env.CLOUDINARY_CLOUD_NAME = 'test-cloud'
   process.env.CLOUDINARY_API_KEY = 'test-key'
   process.env.CLOUDINARY_API_SECRET = 'test-secret'
+  process.env.JWT_SECRET = 'test-jwt-secret-with-at-least-thirty-two-characters'
   attachmentSequence = 0
   storedTask = taskRecord()
+  mocks.User.findById.mockReturnValue(taskQuery({
+    _id: taskId,
+    name: 'Test Admin',
+    email: 'admin@example.com',
+    role: 'admin',
+  }))
 
   mocks.Task.findById.mockImplementation(() => taskQuery(storedTask ? { ...storedTask } : null))
   mocks.Task.exists.mockImplementation(async () => Boolean(storedTask))
-  mocks.Task.findOne.mockImplementation((_filter) => {
-    const match = storedTask?.attachments.find(
-      (attachment) => String(attachment._id) === storedAttachmentId,
-    )
-    return taskQuery(match ? { ...storedTask, attachments: [match] } : null)
+  mocks.Task.findOne.mockImplementation((filter) => {
+    if (!storedTask) return taskQuery(null)
+    if (filter['attachments._id']) {
+      const match = storedTask.attachments.find(
+        (attachment) => String(attachment._id) === String(filter['attachments._id']),
+      )
+      return taskQuery(match ? { ...storedTask, attachments: [match] } : null)
+    }
+    return taskQuery({ ...storedTask })
   })
   mocks.Task.findOneAndUpdate.mockImplementation(async (_filter, update) => {
     if (!storedTask) return null
@@ -250,7 +271,7 @@ describe('task attachment upload validation', () => {
   })
 
   it('rejects invalid and nonexistent task IDs before upload', async () => {
-    await request(app).post('/api/tasks/not-an-id/attachments').expect(400)
+    await authorizedRequest('post', '/api/tasks/not-an-id/attachments').expect(400)
     storedTask = null
     await attachImage(startUpload(), images.png).expect(404)
     expect(mocks.cloudinary.uploader.upload_stream).not.toHaveBeenCalled()
@@ -348,8 +369,7 @@ describe('task attachment deletion', () => {
   })
 
   it('deletes the matching Cloudinary asset and task metadata', async () => {
-    const response = await request(app)
-      .delete(`/api/tasks/${taskId}/attachments/${storedAttachmentId}`)
+    const response = await authorizedRequest('delete', `/api/tasks/${taskId}/attachments/${storedAttachmentId}`)
       .expect(200)
     expect(mocks.cloudinary.uploader.destroy).toHaveBeenCalledWith(
       'pulseworks-ai/task-attachments/example',
@@ -360,8 +380,7 @@ describe('task attachment deletion', () => {
   })
 
   it('returns 404 for an attachment not belonging to the task', async () => {
-    const response = await request(app)
-      .delete(`/api/tasks/${taskId}/attachments/64b000000000000000000099`)
+    const response = await authorizedRequest('delete', `/api/tasks/${taskId}/attachments/64b000000000000000000099`)
       .expect(404)
     expect(response.body.message).toBe('Attachment not found.')
     expect(mocks.cloudinary.uploader.destroy).not.toHaveBeenCalled()
@@ -370,8 +389,7 @@ describe('task attachment deletion', () => {
   it('retains task metadata when Cloudinary deletion fails', async () => {
     const logger = vi.spyOn(console, 'error').mockImplementation(() => {})
     mocks.cloudinary.uploader.destroy.mockRejectedValueOnce(new Error('provider secret'))
-    const response = await request(app)
-      .delete(`/api/tasks/${taskId}/attachments/${storedAttachmentId}`)
+    const response = await authorizedRequest('delete', `/api/tasks/${taskId}/attachments/${storedAttachmentId}`)
       .expect(502)
     expect(response.body.message).toBe('Cloudinary could not delete the attachment.')
     expect(storedTask.attachments).toHaveLength(1)

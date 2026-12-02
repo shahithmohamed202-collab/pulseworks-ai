@@ -68,6 +68,7 @@ function mapTask(task) {
 async function request(path, { method = 'GET', body, signal } = {}) {
   const response = await fetch(`${getApiBaseUrl()}${path}`, {
     method,
+    credentials: 'include',
     headers: {
       Accept: 'application/json',
       ...(body ? { 'Content-Type': 'application/json' } : {}),
@@ -84,11 +85,13 @@ async function request(path, { method = 'GET', body, signal } = {}) {
   }
 
   if (!response.ok || result?.success !== true) {
-    throw new Error(
+    const error = new Error(
       typeof result?.message === 'string'
         ? result.message
         : `Task request failed (HTTP ${response.status}).`,
     )
+    error.status = response.status
+    throw error
   }
   return result
 }
@@ -140,6 +143,7 @@ export async function uploadTaskAttachments(taskId, files) {
     `${getApiBaseUrl()}/tasks/${encodeURIComponent(taskId)}/attachments`,
     {
       method: 'POST',
+      credentials: 'include',
       headers: { Accept: 'application/json' },
       body: formData,
     },
@@ -153,11 +157,13 @@ export async function uploadTaskAttachments(taskId, files) {
   }
 
   if (!response.ok || result?.success !== true) {
-    throw new Error(
+    const error = new Error(
       typeof result?.message === 'string'
         ? result.message
         : `Attachment upload failed (HTTP ${response.status}).`,
     )
+    error.status = response.status
+    throw error
   }
   return mapTask(result.data)
 }

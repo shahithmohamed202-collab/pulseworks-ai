@@ -195,6 +195,11 @@
   gap: 3px;
 }
 
+.profile-details {
+  display: grid;
+  gap: 4px;
+}
+
 .profile-popover strong {
   font-size: 11px;
 }
@@ -202,6 +207,24 @@
 .profile-popover small {
   color: #9998a8;
   font-size: 10px;
+}
+
+.profile-role {
+  text-transform: capitalize;
+}
+
+.profile-logout {
+  justify-self: start;
+  margin-top: 5px;
+  padding: 5px 8px;
+  color: #6558d8;
+  background: #f5f3ff;
+  border: 0;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .avatar {

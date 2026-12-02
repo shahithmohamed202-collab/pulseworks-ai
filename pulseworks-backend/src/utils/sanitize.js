@@ -2,7 +2,8 @@ const prohibitedKeys = new Set(['__proto__', 'prototype', 'constructor'])
 
 export function sanitizeInput(value, path = 'request') {
   if (typeof value === 'string') {
-    return value.trim()
+    const field = path.split('.').at(-1)
+    return field === 'password' || field === 'bootstrapSecret' ? value : value.trim()
   }
 
   if (Array.isArray(value)) {

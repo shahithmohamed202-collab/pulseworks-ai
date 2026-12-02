@@ -5,11 +5,14 @@ const userId = z.string().regex(/^[a-f\d]{24}$/i, 'Must be a valid ObjectId.')
 export const createUserSchema = z.strictObject({
   name: z.string().trim().min(1).max(100),
   email: z.email().trim().toLowerCase().max(254),
+  password: z.string().min(8).max(128),
+  role: z.enum(['member', 'admin']).optional().default('member'),
 })
 
 export const updateUserSchema = z.strictObject({
   name: z.string().trim().min(1).max(100).optional(),
   email: z.email().trim().toLowerCase().max(254).optional(),
+  role: z.enum(['member', 'admin']).optional(),
 }).refine((value) => Object.keys(value).length > 0, 'At least one field is required.')
 
 export const userIdParamsSchema = z.strictObject({

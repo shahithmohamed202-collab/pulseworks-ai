@@ -7,6 +7,7 @@ import {
   updateUser,
 } from '../controllers/userController.js'
 import { validateRequest } from '../middleware/validateRequest.js'
+import { requireAdmin, requireAuth } from '../middleware/authenticate.js'
 import {
   createUserSchema,
   updateUserSchema,
@@ -15,6 +16,8 @@ import {
 } from '../validators/userValidator.js'
 
 const router = Router()
+
+router.use(requireAuth, requireAdmin)
 
 router.route('/')
   .post(validateRequest({ body: createUserSchema }), createUser)

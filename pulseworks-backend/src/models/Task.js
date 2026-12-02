@@ -51,6 +51,12 @@ const taskSchema = new mongoose.Schema(
       ref: 'User',
       default: undefined,
     },
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: undefined,
+      index: true,
+    },
     attachments: {
       type: [attachmentSchema],
       default: [],

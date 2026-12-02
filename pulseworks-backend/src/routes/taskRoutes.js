@@ -10,6 +10,7 @@ import {
 } from '../controllers/taskController.js'
 import { validateRequest } from '../middleware/validateRequest.js'
 import { uploadTaskAttachmentFiles } from '../middleware/taskAttachmentUpload.js'
+import { requireAuth } from '../middleware/authenticate.js'
 import {
   createTaskSchema,
   taskIdParamsSchema,
@@ -19,6 +20,8 @@ import {
 } from '../validators/taskValidator.js'
 
 const router = Router()
+
+router.use(requireAuth)
 
 router.route('/')
   .post(validateRequest({ body: createTaskSchema }), createTask)

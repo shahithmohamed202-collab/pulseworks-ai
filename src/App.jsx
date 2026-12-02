@@ -5,6 +5,8 @@ import Sidebar from './components/Sidebar.jsx'
 import TaskCard from './components/TaskCard.jsx'
 import TaskForm from './components/TaskForm.jsx'
 import Analytics from './components/Analytics.jsx'
+import AuthScreen from './components/AuthScreen.jsx'
+import { getCurrentUser, login, logout, register } from './services/authApi.js'
 import {
   createTask as createTaskRequest,
   deleteTask as deleteTaskRequest,
@@ -30,6 +32,9 @@ const todayLabel = new Intl.DateTimeFormat(undefined, {
 }).format(new Date()).toUpperCase()
 
 function App() {
+  const [user, setUser] = useState(null)
+  const [sessionLoading, setSessionLoading] = useState(true)
+  const [sessionError, setSessionError] = useState('')
   const [tasks, setTasks] = useState([])
   const [tasksLoading, setTasksLoading] = useState(true)
   const [tasksLoadError, setTasksLoadError] = useState('')
@@ -44,6 +49,25 @@ function App() {
 
   useEffect(() => {
     const controller = new AbortController()
+    getCurrentUser(controller.signal)
+      .then((currentUser) => {
+        setUser(currentUser)
+        setSessionError('')
+        setSessionLoading(false)
+      })
+      .catch((error) => {
+        if (error.name !== 'AbortError') {
+          setSessionError(error.message || 'The session could not be checked.')
+          setSessionLoading(false)
+        }
+      })
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    if (!user) return undefined
+
+    const controller = new AbortController()
     fetchTasks(controller.signal)
       .then((loadedTasks) => {
         setTasks(loadedTasks)
@@ -52,13 +76,39 @@ function App() {
       })
       .catch((error) => {
         if (error.name !== 'AbortError') {
+          if (error.status === 401) {
+            setUser(null)
+            setTasksLoading(false)
+          }
           setTasksLoadError(error.message || 'Tasks could not be loaded.')
           setTasksLoading(false)
         }
       })
 
     return () => controller.abort()
-  }, [reloadTasks])
+  }, [reloadTasks, user])
+
+  const handleAuthenticate = async (mode, credentials) => {
+    const authenticatedUser = mode === 'register'
+      ? await register(credentials)
+      : await login(credentials)
+    setUser(authenticatedUser)
+    setSessionError('')
+    setTasksLoading(true)
+  }
+
+  const handleLogout = async () => {
+    try {
+      await logout()
+      setUser(null)
+      setTasks([])
+      setTasksLoading(false)
+      setTaskError('')
+      setShowTaskForm(false)
+    } catch (error) {
+      setTaskError(error.message || 'You could not be signed out. Please try again.')
+    }
+  }
 
   const visibleTasks = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -72,7 +122,13 @@ function App() {
   }, [activePage, search, tasks])
 
   const handleTaskCreated = async (task, files = []) => {
-    const savedTask = await createTaskRequest(task)
+    let savedTask
+    try {
+      savedTask = await createTaskRequest(task)
+    } catch (error) {
+      if (error.status === 401) setUser(null)
+      throw error
+    }
     setTasks((currentTasks) => [savedTask, ...currentTasks])
     setTaskError('')
     let attachmentError = ''
@@ -85,6 +141,7 @@ function App() {
           ),
         )
       } catch (error) {
+        if (error.status === 401) setUser(null)
         attachmentError = `Task created, but attachments could not be uploaded: ${error.message}`
       }
     }
@@ -103,6 +160,7 @@ function App() {
         currentTasks.map((task) => (task.id === taskId ? savedTask : task)),
       )
     } catch (error) {
+      if (error.status === 401) setUser(null)
       setTaskError(error.message || 'The task could not be updated.')
     } finally {
       setActionTaskId(null)
@@ -117,6 +175,7 @@ function App() {
       await deleteTaskRequest(taskId)
       setTasks((currentTasks) => currentTasks.filter((task) => task.id !== taskId))
     } catch (error) {
+      if (error.status === 401) setUser(null)
       setTaskError(error.message || 'The task could not be deleted.')
     } finally {
       setActionTaskId(null)
@@ -133,20 +192,38 @@ function App() {
         currentTasks.map((task) => (task.id === taskId ? updatedTask : task)),
       )
     } catch (error) {
+      if (error.status === 401) setUser(null)
       setTaskError(error.message || 'The attachment could not be deleted.')
     } finally {
       setActionTaskId(null)
     }
   }
 
-  const [title, description] = pageCopy[activePage]
+  const [pageTitle, description] = pageCopy[activePage]
+  const title = activePage === 'Dashboard'
+    ? `Good morning, ${user?.name.split(/\s+/)[0] || 'there'}`
+    : pageTitle
   const completedCount = tasks.filter((task) => task.status === 'Completed').length
   const activeCount = tasks.filter((task) => task.status !== 'Completed').length
+
+  if (sessionLoading) {
+    return (
+      <main className="auth-page" aria-busy="true" role="status">
+        <p>Checking your session…</p>
+      </main>
+    )
+  }
+
+  if (!user) {
+    return <AuthScreen onAuthenticate={handleAuthenticate} initialError={sessionError} />
+  }
 
   return (
     <div className="app-shell">
       <SystemBanner />
       <Navbar
+        user={user}
+        onLogout={handleLogout}
         search={search}
         onSearchChange={setSearch}
         onMenuClick={() => setShowSidebar((visible) => !visible)}
