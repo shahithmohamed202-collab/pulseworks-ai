@@ -71,6 +71,9 @@ configured external JSON API.
 | `pulseworks-backend/.env` | `CLOUDINARY_API_SECRET` | Cloudinary server-side API secret |
 | `pulseworks-backend/.env` | `JWT_SECRET` | HMAC key for signed sessions (at least 32 bytes) |
 | `pulseworks-backend/.env` | `ADMIN_BOOTSTRAP_SECRET` | One-time secret used to create the initial administrator (at least 32 bytes) |
+| `pulseworks-backend/.env` | `AI_API_URL` | Full HTTPS URL for an OpenAI-compatible chat-completions endpoint |
+| `pulseworks-backend/.env` | `AI_API_KEY` | Server-side credential for the configured AI provider |
+| `pulseworks-backend/.env` | `AI_MODEL` | Model identifier accepted by the configured provider |
 
 Both `.env` files are ignored by Git. Vite embeds `VITE_` variables in frontend
 code, so never put credentials or API secrets in them.
@@ -160,6 +163,29 @@ or source code. Attachment upload tests mock Cloudinary and do not require
 credentials. The `MONGODB_URI` in that same local file must target your local
 development database.
 
+### AI task summaries
+
+Authenticated task owners and administrators can request a concise AI summary
+for an existing task:
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/tasks/:id/summarize` | Generate a task summary through the backend proxy |
+
+The request has no body. A successful response is
+`{ "success": true, "data": { "summary": "..." } }`. The route enforces task
+ownership, limits each authenticated user to 10 requests per minute per
+backend process, and returns a safe error if the provider is unavailable or
+not configured. Task content is sent to the configured provider as untrusted
+text and is not saved as a task field.
+
+Configure `AI_API_URL`, `AI_API_KEY`, and `AI_MODEL` in
+`pulseworks-backend\.env`. Use the complete chat-completions URL; the key and
+model stay on the backend and must not be added to root `.env`, any `VITE_`
+variable, or frontend code. The AI integration uses the platform `fetch` API
+and does not require another package. The TaskCard “Summarize with AI” button
+shows the returned summary in the current page; it does not modify the task.
+
 ### Users
 
 | Method | Path | Purpose |
@@ -232,7 +258,8 @@ cannot access user-management endpoints.
 ## Tests and checks
 
 Backend tests mock Mongoose models, so they do not connect to or alter a real
-database:
+database. The AI summarizer tests mock the provider request and do not require
+AI credentials:
 
 ```powershell
 Set-Location .\pulseworks-backend

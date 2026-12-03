@@ -4,6 +4,7 @@ import {
   deleteUploadedAttachments,
   uploadTaskAttachment,
 } from '../services/taskAttachmentService.js'
+import { generateTaskSummary } from '../services/taskSummarizerService.js'
 
 function controllerError(message, status, code) {
   const error = new Error(message)
@@ -83,6 +84,18 @@ export async function getTask(req, res) {
     return res.status(404).json({ success: false, message: 'Task not found.', errors: [] })
   }
   return res.json({ success: true, data: publicTask(task) })
+}
+
+export async function summarizeTask(req, res) {
+  const task = await Task.findOne(
+    taskAccessFilter(req.user, { _id: req.validated.params.id }),
+  ).select('title description category priority dueDate')
+  if (!task) {
+    return res.status(404).json({ success: false, message: 'Task not found.', errors: [] })
+  }
+
+  const summary = await generateTaskSummary(task)
+  return res.json({ success: true, data: { summary } })
 }
 
 export async function updateTask(req, res) {

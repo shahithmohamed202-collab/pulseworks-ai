@@ -4,6 +4,7 @@ import {
   deleteTask,
   getTask,
   listTasks,
+  summarizeTask,
   updateTask,
   uploadTaskAttachments,
   deleteTaskAttachmentById,
@@ -11,6 +12,7 @@ import {
 import { validateRequest } from '../middleware/validateRequest.js'
 import { uploadTaskAttachmentFiles } from '../middleware/taskAttachmentUpload.js'
 import { requireAuth } from '../middleware/authenticate.js'
+import { createUserRateLimiter } from '../middleware/userRateLimit.js'
 import {
   createTaskSchema,
   taskIdParamsSchema,
@@ -20,6 +22,7 @@ import {
 } from '../validators/taskValidator.js'
 
 const router = Router()
+const summarizeRateLimit = createUserRateLimiter({ limit: 10, windowMs: 60_000 })
 
 router.use(requireAuth)
 
@@ -31,6 +34,13 @@ router.route('/:id')
   .get(validateRequest({ params: taskIdParamsSchema }), getTask)
   .put(validateRequest({ params: taskIdParamsSchema, body: updateTaskSchema }), updateTask)
   .delete(validateRequest({ params: taskIdParamsSchema }), deleteTask)
+
+router.post(
+  '/:id/summarize',
+  validateRequest({ params: taskIdParamsSchema }),
+  summarizeRateLimit,
+  summarizeTask,
+)
 
 router.post(
   '/:id/attachments',

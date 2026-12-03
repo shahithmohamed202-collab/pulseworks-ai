@@ -14,6 +14,10 @@ function TaskCard({
   onStatusChange,
   onDelete,
   onAttachmentDelete,
+  onSummarize,
+  summary,
+  summaryLoading = false,
+  summaryDisabled = false,
   disabled = false,
 }) {
   const isComplete = task.status === 'Completed'
@@ -38,6 +42,22 @@ function TaskCard({
           </span>
         </div>
         <p className="task-description">{task.description}</p>
+        <div className="task-ai-summary">
+          <button
+            type="button"
+            className="task-summary-button"
+            onClick={() => onSummarize(task.id)}
+            disabled={disabled || summaryDisabled || summaryLoading}
+          >
+            {summaryLoading ? 'Summarizing…' : summary ? 'Refresh summary' : 'Summarize with AI'}
+          </button>
+          {summary && (
+            <p className="task-summary-result" aria-live="polite">
+              <strong>AI summary</strong>
+              <span>{summary}</span>
+            </p>
+          )}
+        </div>
         <div className="task-metadata">
           <span className="category-badge">{task.category}</span>
           <span className={`status-badge status-${task.status.toLowerCase().replace(' ', '-')}`}>

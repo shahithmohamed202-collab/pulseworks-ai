@@ -117,6 +117,49 @@
   text-overflow: ellipsis;
 }
 
+.task-ai-summary {
+  margin: -4px 0 10px;
+}
+
+.task-summary-button {
+  padding: 0;
+  color: #7060d3;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.task-summary-button:hover {
+  color: #4f43a8;
+  text-decoration: underline;
+}
+
+.task-summary-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.task-summary-result {
+  margin: 8px 0 0;
+  padding: 9px 10px;
+  display: grid;
+  gap: 4px;
+  color: #625e75;
+  background: #f7f5ff;
+  border: 1px solid #eeebff;
+  border-radius: 6px;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.task-summary-result strong {
+  color: #7060d3;
+  font-size: 9px;
+}
+
 .task-metadata {
   display: flex;
   align-items: center;

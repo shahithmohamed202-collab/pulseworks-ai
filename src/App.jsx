@@ -12,6 +12,7 @@ import {
   deleteTask as deleteTaskRequest,
   deleteTaskAttachment as deleteTaskAttachmentRequest,
   fetchTasks,
+  summarizeTask as summarizeTaskRequest,
   uploadTaskAttachments,
   updateTask as updateTaskRequest,
 } from './services/taskApi.js'
@@ -40,6 +41,8 @@ function App() {
   const [tasksLoadError, setTasksLoadError] = useState('')
   const [taskError, setTaskError] = useState('')
   const [actionTaskId, setActionTaskId] = useState(null)
+  const [summaryTaskId, setSummaryTaskId] = useState(null)
+  const [taskSummaries, setTaskSummaries] = useState({})
   const [reloadTasks, setReloadTasks] = useState(0)
   const [activePage, setActivePage] = useState('Dashboard')
   const [search, setSearch] = useState('')
@@ -104,6 +107,7 @@ function App() {
       setTasks([])
       setTasksLoading(false)
       setTaskError('')
+      setTaskSummaries({})
       setShowTaskForm(false)
     } catch (error) {
       setTaskError(error.message || 'You could not be signed out. Please try again.')
@@ -196,6 +200,21 @@ function App() {
       setTaskError(error.message || 'The attachment could not be deleted.')
     } finally {
       setActionTaskId(null)
+    }
+  }
+
+  const summarizeTask = async (taskId) => {
+    if (summaryTaskId) return
+    setSummaryTaskId(taskId)
+    setTaskError('')
+    try {
+      const summary = await summarizeTaskRequest(taskId)
+      setTaskSummaries((current) => ({ ...current, [taskId]: summary }))
+    } catch (error) {
+      if (error.status === 401) setUser(null)
+      setTaskError(error.message || 'The task could not be summarized.')
+    } finally {
+      setSummaryTaskId(null)
     }
   }
 
@@ -379,6 +398,10 @@ function App() {
                       onStatusChange={updateTaskStatus}
                       onDelete={deleteTask}
                       onAttachmentDelete={deleteTaskAttachment}
+                      onSummarize={summarizeTask}
+                      summary={taskSummaries[task.id] || ''}
+                      summaryLoading={summaryTaskId === task.id}
+                      summaryDisabled={summaryTaskId !== null}
                       disabled={actionTaskId !== null}
                     />
                   ))}
