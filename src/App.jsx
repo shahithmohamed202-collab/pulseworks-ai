@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import SystemBanner from './components/SystemBanner.jsx'
 import Navbar from './components/Navbar.jsx'
 import Sidebar from './components/Sidebar.jsx'
@@ -6,7 +6,9 @@ import TaskCard from './components/TaskCard.jsx'
 import TaskForm from './components/TaskForm.jsx'
 import Analytics from './components/Analytics.jsx'
 import AuthScreen from './components/AuthScreen.jsx'
+import WorkspaceActivity from './components/WorkspaceActivity.jsx'
 import { getCurrentUser, login, logout, register } from './services/authApi.js'
+import { connectWorkspaceSocket } from './services/workspaceSocket.js'
 import {
   createTask as createTaskRequest,
   deleteTask as deleteTaskRequest,
@@ -23,6 +25,7 @@ const pageCopy = {
   Tasks: ['All tasks', 'Keep your team’s work moving forward.'],
   'Completed tasks': ['Completed tasks', 'A look at the work your team has finished.'],
   Analytics: ['Workspace analytics', 'A live snapshot of activity from your connected data source.'],
+  'Activity & chat': ['Activity & chat', 'Follow updates and share notes in your private workspace.'],
   Settings: ['Workspace settings', 'Manage your workspace preferences.'],
 }
 
@@ -49,12 +52,18 @@ function App() {
   const [showTaskForm, setShowTaskForm] = useState(false)
   const [showSidebar, setShowSidebar] = useState(false)
   const [toast, setToast] = useState('')
+  const [activities, setActivities] = useState([])
+  const [messages, setMessages] = useState([])
+  const [realtimeStatus, setRealtimeStatus] = useState('offline')
+  const [realtimeError, setRealtimeError] = useState('')
+  const workspaceSocket = useRef(null)
 
   useEffect(() => {
     const controller = new AbortController()
     getCurrentUser(controller.signal)
       .then((currentUser) => {
         setUser(currentUser)
+        if (currentUser) setRealtimeStatus('connecting')
         setSessionError('')
         setSessionLoading(false)
       })
@@ -66,6 +75,49 @@ function App() {
       })
     return () => controller.abort()
   }, [])
+
+  useEffect(() => {
+    if (!user) return undefined
+
+    const socket = connectWorkspaceSocket()
+    workspaceSocket.current = socket
+    socket.on('connect', () => {
+      setRealtimeStatus('connected')
+      setRealtimeError('')
+    })
+    socket.on('disconnect', () => setRealtimeStatus('offline'))
+    socket.on('connect_error', () => {
+      setRealtimeStatus('offline')
+      setRealtimeError('Live updates could not connect. Reconnecting…')
+    })
+    socket.on('workspace:error', (error) => {
+      setRealtimeError(error.message || 'Workspace history could not be loaded.')
+    })
+    socket.on('workspace:snapshot', (snapshot) => {
+      setActivities(Array.isArray(snapshot.activities) ? snapshot.activities : [])
+      setMessages(Array.isArray(snapshot.messages) ? snapshot.messages : [])
+    })
+    socket.on('workspace:activity', (activity) => {
+      setActivities((current) => [
+        ...current.filter((entry) => entry.id !== activity.id),
+        activity,
+      ].slice(-50))
+    })
+    socket.on('workspace:message', (message) => {
+      setMessages((current) => [
+        ...current.filter((entry) => entry.id !== message.id),
+        message,
+      ].slice(-50))
+    })
+    socket.on('workspace:read', () => {
+      setActivities((current) => current.map((activity) => ({ ...activity, read: true })))
+    })
+
+    return () => {
+      socket.disconnect()
+      if (workspaceSocket.current === socket) workspaceSocket.current = null
+    }
+  }, [user])
 
   useEffect(() => {
     if (!user) return undefined
@@ -96,6 +148,8 @@ function App() {
       ? await register(credentials)
       : await login(credentials)
     setUser(authenticatedUser)
+    setRealtimeStatus('connecting')
+    setRealtimeError('')
     setSessionError('')
     setTasksLoading(true)
   }
@@ -105,6 +159,10 @@ function App() {
       await logout()
       setUser(null)
       setTasks([])
+      setActivities([])
+      setMessages([])
+      setRealtimeStatus('offline')
+      setRealtimeError('')
       setTasksLoading(false)
       setTaskError('')
       setTaskSummaries({})
@@ -112,6 +170,33 @@ function App() {
     } catch (error) {
       setTaskError(error.message || 'You could not be signed out. Please try again.')
     }
+  }
+
+  const sendWorkspaceMessage = (text) => new Promise((resolve, reject) => {
+    const socket = workspaceSocket.current
+    if (!socket?.connected) {
+      reject(new Error('The live connection is unavailable. Try again shortly.'))
+      return
+    }
+    socket.timeout(10000).emit('workspace:message', text, (timeoutError, response) => {
+      if (timeoutError) {
+        reject(new Error('The message could not be delivered. Try again.'))
+      } else if (!response?.ok) {
+        reject(new Error(response?.message || 'The message could not be saved.'))
+      } else {
+        resolve(response.message)
+      }
+    })
+  })
+
+  const markNotificationsRead = () => {
+    const socket = workspaceSocket.current
+    if (!socket?.connected) return
+    socket.emit('workspace:read', (response) => {
+      if (!response?.ok) {
+        setRealtimeError(response?.message || 'Notifications could not be marked as read.')
+      }
+    })
   }
 
   const visibleTasks = useMemo(() => {
@@ -243,6 +328,9 @@ function App() {
       <Navbar
         user={user}
         onLogout={handleLogout}
+        notifications={activities}
+        unreadCount={activities.filter((activity) => !activity.read).length}
+        onNotificationsOpen={markNotificationsRead}
         search={search}
         onSearchChange={setSearch}
         onMenuClick={() => setShowSidebar((visible) => !visible)}
@@ -273,7 +361,7 @@ function App() {
               <h1>{title}</h1>
               <p className="page-description">{description}</p>
             </div>
-            {activePage !== 'Settings' && activePage !== 'Analytics' && (
+            {activePage !== 'Settings' && activePage !== 'Analytics' && activePage !== 'Activity & chat' && (
               <button
                 type="button"
                 className="primary-button"
@@ -320,7 +408,7 @@ function App() {
             </section>
           )}
 
-          {showTaskForm && activePage !== 'Settings' && activePage !== 'Analytics' && (
+          {showTaskForm && activePage !== 'Settings' && activePage !== 'Analytics' && activePage !== 'Activity & chat' && (
             <TaskForm
               onTaskCreated={handleTaskCreated}
               onCancel={() => setShowTaskForm(false)}
@@ -347,6 +435,14 @@ function App() {
             </section>
           ) : activePage === 'Analytics' ? (
             <Analytics />
+          ) : activePage === 'Activity & chat' ? (
+            <WorkspaceActivity
+              activities={activities}
+              messages={messages}
+              status={realtimeStatus}
+              error={realtimeError}
+              onSendMessage={sendWorkspaceMessage}
+            />
           ) : (
             <section className="task-section">
               <div className="section-heading">

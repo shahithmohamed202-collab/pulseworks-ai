@@ -153,6 +153,37 @@
   font-size: 11px;
 }
 
+.notification-list {
+  max-height: 250px;
+  margin: 11px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  overflow: auto;
+  list-style: none;
+}
+
+.notification-list li {
+  display: grid;
+  gap: 3px;
+  color: #77768a;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.notification-list b {
+  color: #45445a;
+  font-weight: 650;
+}
+
+.notification-list small {
+  overflow: hidden;
+  color: #a09faf;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .navbar-separator {
   height: 30px;
   width: 1px;

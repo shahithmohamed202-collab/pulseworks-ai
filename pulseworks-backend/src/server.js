@@ -1,8 +1,10 @@
 import 'dotenv/config'
+import { createServer } from 'node:http'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createApp } from './app.js'
 import { connectDatabase, disconnectDatabase } from './config/database.js'
+import { attachWorkspaceSocket, closeWorkspaceSocket } from './realtime/workspaceSocket.js'
 
 let server
 let shuttingDown = false
@@ -10,14 +12,17 @@ let shuttingDown = false
 export async function startServer() {
   await connectDatabase()
   const app = createApp()
+  const httpServer = createServer(app)
   const port = Number(process.env.PORT || 8000)
 
   try {
     server = await new Promise((resolve, reject) => {
-      const listener = app.listen(port, () => resolve(listener))
+      const listener = httpServer.listen(port, () => resolve(listener))
       listener.once('error', reject)
     })
+    attachWorkspaceSocket(server)
   } catch {
+    await closeWorkspaceSocket()
     await disconnectDatabase()
     throw new Error('HTTP server failed to start. Check that PORT is available.')
   }
@@ -32,9 +37,7 @@ export async function shutdown(signal = 'shutdown') {
 
   try {
     if (server) {
-      await new Promise((resolve, reject) => {
-        server.close((error) => (error ? reject(error) : resolve()))
-      })
+      await closeWorkspaceSocket()
     }
   } catch {
     console.error('Graceful shutdown failed.')

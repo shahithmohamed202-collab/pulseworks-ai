@@ -1,0 +1,271 @@
+.live-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.live-panel {
+  min-width: 0;
+  min-height: 390px;
+  padding: 21px;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid #eeedf3;
+  border-radius: 10px;
+}
+
+.live-panel-heading {
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.live-panel-heading .eyebrow {
+  margin-bottom: 6px;
+}
+
+.live-panel-heading h2 {
+  margin: 0;
+  color: #39384e;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.connection-status,
+.chat-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #9291a0;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.connection-status > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c1c0ca;
+}
+
+.connection-connected > span {
+  background: #39aa7c;
+  box-shadow: 0 0 0 3px #e6f7f0;
+}
+
+.connection-connecting > span {
+  background: #e6a650;
+}
+
+.chat-lock {
+  padding: 5px 8px;
+  color: #7669d8;
+  background: #f3f1ff;
+  border-radius: 20px;
+}
+
+.live-empty {
+  min-height: 205px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.live-empty > span {
+  margin-bottom: 10px;
+  color: #8174e9;
+  font-size: 23px;
+}
+
+.live-empty strong {
+  color: #45445a;
+  font-size: 12px;
+}
+
+.live-empty p {
+  max-width: 250px;
+  margin: 6px 0 0;
+  color: #a09faf;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.activity-list {
+  max-height: 390px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.activity-item {
+  position: relative;
+  padding: 0 0 20px;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 11px;
+}
+
+.activity-item:not(:last-child)::after {
+  position: absolute;
+  top: 27px;
+  bottom: 1px;
+  left: 13px;
+  width: 1px;
+  background: #eeedf3;
+  content: "";
+}
+
+.activity-marker {
+  z-index: 1;
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  color: #6d61cf;
+  background: #f0edff;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.activity-deleted {
+  color: #c26e72;
+  background: #fff0f0;
+}
+
+.activity-copy {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.activity-copy p {
+  margin: 2px 0 0;
+  color: #77768a;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.activity-copy p strong,
+.chat-message-meta strong {
+  color: #45445a;
+  font-weight: 650;
+}
+
+.activity-task {
+  overflow: hidden;
+  color: #5f5e73;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-copy time,
+.chat-message-meta time {
+  color: #aaa9b7;
+  font-size: 9px;
+}
+
+.chat-messages {
+  min-height: 205px;
+  max-height: 320px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: auto;
+}
+
+.chat-message {
+  max-width: 92%;
+  padding: 10px 12px;
+  align-self: flex-start;
+  background: #f8f7fc;
+  border: 1px solid #f0eff5;
+  border-radius: 9px 9px 9px 2px;
+}
+
+.chat-message-meta {
+  margin-bottom: 5px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.chat-message-meta strong {
+  font-size: 10px;
+}
+
+.chat-message p {
+  margin: 0;
+  color: #69687c;
+  font-size: 11px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.chat-composer {
+  margin-top: 16px;
+  display: flex;
+  gap: 8px;
+}
+
+.chat-composer input {
+  min-width: 0;
+  min-height: 39px;
+  flex: 1;
+  padding: 0 11px;
+  color: #49485d;
+  background: #fbfbfd;
+  border: 1px solid #eae9ef;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 11px;
+}
+
+.chat-composer input:focus {
+  outline: 2px solid rgb(117 104 229 / 22%);
+  border-color: #b2aafa;
+}
+
+.chat-composer button {
+  min-width: 64px;
+  padding: 0 12px;
+  color: #fff;
+  background: #7568e5;
+  border: 0;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.chat-composer button:disabled {
+  background: #bbb7df;
+  cursor: not-allowed;
+}
+
+.live-error {
+  margin: 0 0 12px;
+  color: #b74f5a;
+  font-size: 10px;
+}
+
+@media (max-width: 900px) {
+  .live-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .live-panel {
+    min-height: 310px;
+  }
+}

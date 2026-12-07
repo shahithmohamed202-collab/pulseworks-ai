@@ -11,17 +11,18 @@ use the backend API.
 src/                         React + Vite frontend
 pulseworks-backend/
   src/config/                MongoDB connection
-  src/models/                Mongoose Task and User schemas
+  src/models/                Mongoose task, user, activity, and message schemas
   src/controllers/           API handlers
   src/routes/                REST endpoints and request validation
+  src/realtime/              Authenticated Socket.io workspace events
   src/middleware/            CORS, error handling, request validation
   src/validators/            Strict Zod input schemas
   src/utils/                 Input sanitization
   tests/                     Supertest API tests (database mocked)
 ```
 
-The frontend uses React, Vite, and Zod. The backend uses Express 5, Mongoose,
-Helmet, CORS, dotenv, Zod, Vitest, and Supertest.
+The frontend uses React, Vite, Socket.io Client, and Zod. The backend uses
+Express 5, Socket.io, Mongoose, Helmet, CORS, dotenv, Zod, Vitest, and Supertest.
 
 ## Requirements and setup
 
@@ -185,6 +186,21 @@ model stay on the backend and must not be added to root `.env`, any `VITE_`
 variable, or frontend code. The AI integration uses the platform `fetch` API
 and does not require another package. The TaskCard “Summarize with AI” button
 shows the returned summary in the current page; it does not modify the task.
+
+### Live activity, notifications, and chat
+
+The Activity & chat page uses Socket.io, authenticated with the existing
+HttpOnly `pulseworks_session` cookie. It reconnects automatically and loads
+the latest 50 activity entries and chat messages from MongoDB. Creating,
+updating, deleting, or changing attachments on a task records an activity;
+the navbar bell shows unread task updates and marks them read when opened.
+
+Each account has a private workspace channel, matching the current task access
+model: a task's activity belongs to its creator, and chat messages are visible
+only to that account's signed-in sessions. No client-supplied workspace ID or
+sender identity is trusted. Chat messages are limited to 1,000 characters.
+Socket connections use the same explicit `FRONTEND_ORIGINS` allowlist as the
+HTTP API.
 
 ### Users
 

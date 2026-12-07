@@ -2,7 +2,17 @@ import { useState } from 'react'
 import Icon from './Icon.jsx'
 import './Navbar.css'
 
-function Navbar({ search, onSearchChange, onMenuClick, onHomeClick, user, onLogout }) {
+function Navbar({
+  search,
+  onSearchChange,
+  onMenuClick,
+  onHomeClick,
+  user,
+  onLogout,
+  notifications = [],
+  unreadCount = 0,
+  onNotificationsOpen,
+}) {
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const initials = user.name
@@ -39,15 +49,30 @@ function Navbar({ search, onSearchChange, onMenuClick, onHomeClick, user, onLogo
             className="icon-button notification-button"
             aria-label="Notifications"
             aria-expanded={notificationsOpen}
-            onClick={() => setNotificationsOpen((open) => !open)}
+            onClick={() => {
+              const opening = !notificationsOpen
+              setNotificationsOpen(opening)
+              if (opening) onNotificationsOpen?.()
+            }}
           >
             <Icon name="bell" size={19} />
-            <span className="notification-dot" />
+            {unreadCount > 0 && <span className="notification-dot" />}
           </button>
           {notificationsOpen && (
-            <div className="notification-popover" role="status">
-              <strong>You’re all caught up</strong>
-              <p>New task updates will appear here.</p>
+            <div className="notification-popover">
+              <strong>{unreadCount ? `${unreadCount} new update${unreadCount === 1 ? '' : 's'}` : 'Recent activity'}</strong>
+              {notifications.length ? (
+                <ul className="notification-list">
+                  {notifications.slice(-5).reverse().map((notification) => (
+                    <li key={notification.id}>
+                      <span><b>{notification.actorName}</b> {notification.summary}</span>
+                      <small>{notification.taskTitle}</small>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>You’re all caught up. New task updates will appear here.</p>
+              )}
             </div>
           )}
         </div>

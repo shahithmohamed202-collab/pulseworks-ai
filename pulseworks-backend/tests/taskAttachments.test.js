@@ -17,6 +17,9 @@ const mocks = vi.hoisted(() => ({
     findByIdAndDelete: vi.fn(),
     exists: vi.fn(),
   },
+  WorkspaceActivity: {
+    create: vi.fn(),
+  },
   User: {
     findById: vi.fn(),
   },
@@ -24,6 +27,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('cloudinary', () => ({ v2: mocks.cloudinary }))
 vi.mock('../src/models/Task.js', () => ({ default: mocks.Task }))
+vi.mock('../src/models/WorkspaceActivity.js', () => ({ default: mocks.WorkspaceActivity }))
 vi.mock('../src/models/User.js', () => ({ default: mocks.User }))
 
 import { createApp } from '../src/app.js'
@@ -122,6 +126,11 @@ beforeEach(() => {
   process.env.JWT_SECRET = 'test-jwt-secret-with-at-least-thirty-two-characters'
   attachmentSequence = 0
   storedTask = taskRecord()
+  mocks.WorkspaceActivity.create.mockImplementation(async (values) => ({
+    _id: '64b000000000000000000099',
+    createdAt: new Date('2026-12-01T00:00:00.000Z'),
+    ...values,
+  }))
   mocks.User.findById.mockReturnValue(taskQuery({
     _id: taskId,
     name: 'Test Admin',

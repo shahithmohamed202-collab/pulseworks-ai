@@ -5,6 +5,7 @@ import {
   uploadTaskAttachment,
 } from '../services/taskAttachmentService.js'
 import { generateTaskSummary } from '../services/taskSummarizerService.js'
+import { recordTaskActivity } from '../realtime/workspaceSocket.js'
 
 function controllerError(message, status, code) {
   const error = new Error(message)
@@ -56,6 +57,12 @@ export async function createTask(req, res) {
   if (values.dueDate) values.dueDate = new Date(`${values.dueDate}T00:00:00.000Z`)
   values.createdBy = req.user.id
   const task = await Task.create(values)
+  await recordTaskActivity({
+    task,
+    actor: req.user,
+    action: 'created',
+    summary: 'created a task',
+  })
   res.status(201).json({ success: true, data: publicTask(task) })
 }
 
@@ -109,13 +116,19 @@ export async function updateTask(req, res) {
   if (!task) {
     return res.status(404).json({ success: false, message: 'Task not found.', errors: [] })
   }
+  await recordTaskActivity({
+    task,
+    actor: req.user,
+    action: 'updated',
+    summary: values.status ? `changed the status to ${values.status}` : 'updated a task',
+  })
   return res.json({ success: true, data: publicTask(task) })
 }
 
 export async function deleteTask(req, res) {
   const task = await Task.findOne(
     taskAccessFilter(req.user, { _id: req.validated.params.id }),
-  ).select('attachments')
+  ).select('attachments title createdBy')
   if (!task) {
     return res.status(404).json({ success: false, message: 'Task not found.', errors: [] })
   }
@@ -130,6 +143,12 @@ export async function deleteTask(req, res) {
   if (!deletedTask) {
     return res.status(404).json({ success: false, message: 'Task not found.', errors: [] })
   }
+  await recordTaskActivity({
+    task: deletedTask,
+    actor: req.user,
+    action: 'deleted',
+    summary: 'deleted a task',
+  })
   return res.json({ success: true, data: { id: String(deletedTask._id ?? deletedTask.id) } })
 }
 
@@ -189,6 +208,13 @@ export async function uploadTaskAttachments(req, res) {
     throw error
   }
 
+  await recordTaskActivity({
+    task: updatedTask,
+    actor: req.user,
+    action: 'updated',
+    summary: `added ${uploaded.length === 1 ? 'an attachment' : 'attachments'}`,
+  })
+
   return res.status(201).json({
     success: true,
     data: publicTask(updatedTask),
@@ -230,6 +256,13 @@ export async function deleteTaskAttachmentById(req, res) {
       'ATTACHMENT_METADATA_DELETE_FAILED',
     )
   }
+
+  await recordTaskActivity({
+    task: updatedTask,
+    actor: req.user,
+    action: 'updated',
+    summary: 'removed an attachment',
+  })
 
   return res.json({ success: true, data: publicTask(updatedTask) })
 }

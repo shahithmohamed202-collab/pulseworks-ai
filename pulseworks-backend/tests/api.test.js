@@ -15,6 +15,9 @@ const mocks = vi.hoisted(() => ({
     findByIdAndUpdate: vi.fn(),
     findByIdAndDelete: vi.fn(),
   },
+  WorkspaceActivity: {
+    create: vi.fn(),
+  },
   User: {
     create: vi.fn(),
     find: vi.fn(),
@@ -27,6 +30,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('../src/models/Task.js', () => ({ default: mocks.Task }))
+vi.mock('../src/models/WorkspaceActivity.js', () => ({ default: mocks.WorkspaceActivity }))
 vi.mock('../src/models/User.js', () => ({ default: mocks.User }))
 
 import { createApp } from '../src/app.js'
@@ -112,6 +116,11 @@ beforeEach(() => {
   mocks.Task.findOneAndDelete.mockResolvedValue(task())
   mocks.Task.findByIdAndUpdate.mockResolvedValue(task({ status: 'completed' }))
   mocks.Task.findByIdAndDelete.mockResolvedValue(task())
+  mocks.WorkspaceActivity.create.mockImplementation(async (values) => ({
+    _id: id,
+    createdAt: new Date('2026-12-01T00:00:00.000Z'),
+    ...values,
+  }))
   mocks.User.create.mockImplementation(async (values) => user(values))
   mocks.User.find.mockReturnValue(queryResult([user()]))
   mocks.User.countDocuments.mockResolvedValue(1)
@@ -213,6 +222,12 @@ describe('task CRUD', () => {
       success: true,
       data: { id, title: 'Ship task API', status: 'pending', priority: 'high' },
     })
+    expect(mocks.WorkspaceActivity.create).toHaveBeenCalledWith(expect.objectContaining({
+      workspaceUserId: adminId,
+      actorId: adminId,
+      action: 'created',
+      taskTitle: 'Ship task API',
+    }))
   })
 
   it('rejects invalid and unexpected task fields and NoSQL operator keys', async () => {
@@ -288,6 +303,12 @@ describe('task CRUD', () => {
       { status: 'completed' },
       expect.any(Object),
     )
+    expect(mocks.WorkspaceActivity.create).toHaveBeenCalledWith(expect.objectContaining({
+      workspaceUserId: memberId,
+      actorId: memberId,
+      action: 'updated',
+      summary: 'changed the status to completed',
+    }))
   })
 
   it('retrieves, updates, and deletes tasks', async () => {
