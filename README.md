@@ -1,4 +1,4 @@
-# PulseWorks AI
+﻿# PulseWorks AI
 
 PulseWorks AI is a React + Vite workspace dashboard backed by a separate
 Express.js and MongoDB API. The frontend keeps the Tasks, Analytics, Settings,
@@ -18,11 +18,12 @@ pulseworks-backend/
   src/middleware/            CORS, error handling, request validation
   src/validators/            Strict Zod input schemas
   src/utils/                 Input sanitization
-  tests/                     Supertest API tests (database mocked)
+  tests/                     Vitest and Jest Supertest API tests (database mocked)
 ```
 
 The frontend uses React, Vite, Socket.io Client, and Zod. The backend uses
-Express 5, Socket.io, Mongoose, Helmet, CORS, dotenv, Zod, Vitest, and Supertest.
+Express 5, Socket.io, Mongoose, Helmet, CORS, dotenv, Zod, Vitest, Jest, and
+Supertest.
 
 ## Requirements and setup
 
@@ -184,7 +185,7 @@ Configure `AI_API_URL`, `AI_API_KEY`, and `AI_MODEL` in
 `pulseworks-backend\.env`. Use the complete chat-completions URL; the key and
 model stay on the backend and must not be added to root `.env`, any `VITE_`
 variable, or frontend code. The AI integration uses the platform `fetch` API
-and does not require another package. The TaskCard “Summarize with AI” button
+and does not require another package. The TaskCard â€œSummarize with AIâ€ button
 shows the returned summary in the current page; it does not modify the task.
 
 ### Live activity, notifications, and chat
@@ -273,14 +274,17 @@ cannot access user-management endpoints.
 
 ## Tests and checks
 
-Backend tests mock Mongoose models, so they do not connect to or alter a real
-database. The AI summarizer tests mock the provider request and do not require
-AI credentials:
+Backend Vitest and Jest tests mock Mongoose models, so they do not connect to
+or alter a real database. The AI summarizer tests mock the provider request and
+do not require AI credentials:
 
 ```powershell
 Set-Location .\pulseworks-backend
 npm test
 ```
+
+`npm test` runs both the Vitest regression suite and the Jest Auth/CRUD route
+suite.
 
 Frontend checks:
 
