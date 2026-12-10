@@ -10,5 +10,19 @@ export function getAllowedOrigins(value = process.env.FRONTEND_ORIGINS) {
     throw new Error('FRONTEND_ORIGINS must contain explicit origins, not a wildcard.')
   }
 
+  if (
+    process.env.NODE_ENV === 'production' &&
+    origins.some((origin) => {
+      try {
+        const url = new URL(origin)
+        return url.protocol !== 'https:' || url.origin !== origin
+      } catch {
+        return true
+      }
+    })
+  ) {
+    throw new Error('FRONTEND_ORIGINS must contain valid HTTPS origins in production.')
+  }
+
   return origins
 }

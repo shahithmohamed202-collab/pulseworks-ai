@@ -188,6 +188,33 @@ describe('security and infrastructure', () => {
     process.env.FRONTEND_ORIGINS = 'http://localhost:5173,http://localhost:5174'
   })
 
+  it('requires HTTPS CORS origins in production and trusts the TLS proxy for HSTS', async () => {
+    const previousNodeEnv = process.env.NODE_ENV
+    const previousOrigins = process.env.FRONTEND_ORIGINS
+    process.env.NODE_ENV = 'production'
+    process.env.FRONTEND_ORIGINS = 'https://workspace.example'
+
+    try {
+      const { createApp } = await import('../src/app.js')
+      const response = await request(createApp())
+        .get('/api/health')
+        .set('Origin', 'https://workspace.example')
+        .set('X-Forwarded-Proto', 'https')
+        .expect(200)
+      expect(response.headers['strict-transport-security']).toContain('max-age=')
+
+      process.env.FRONTEND_ORIGINS = 'http://workspace.example'
+      expect(() => createApp()).toThrow(/valid HTTPS origins/)
+      process.env.FRONTEND_ORIGINS = 'https://workspace.example/path'
+      expect(() => createApp()).toThrow(/valid HTTPS origins/)
+    } finally {
+      if (previousNodeEnv === undefined) delete process.env.NODE_ENV
+      else process.env.NODE_ENV = previousNodeEnv
+      if (previousOrigins === undefined) delete process.env.FRONTEND_ORIGINS
+      else process.env.FRONTEND_ORIGINS = previousOrigins
+    }
+  })
+
   it('returns a consistent error for unknown routes and invalid JSON', async () => {
     const missing = await request(app).get('/api/no-such-route').expect(404)
     expect(missing.body).toMatchObject({ success: false, message: expect.any(String), errors: [] })

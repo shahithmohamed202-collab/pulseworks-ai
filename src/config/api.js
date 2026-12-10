@@ -15,6 +15,10 @@ export function getApiBaseUrl() {
     throw new Error('The application API base URL must use HTTP or HTTPS.')
   }
 
+  if (import.meta.env.PROD && url.protocol !== 'https:') {
+    throw new Error('The application API base URL must use HTTPS in production.')
+  }
+
   return url.toString().replace(/\/+$/, '')
 }
 

@@ -80,6 +80,44 @@ configured external JSON API.
 Both `.env` files are ignored by Git. Vite embeds `VITE_` variables in frontend
 code, so never put credentials or API secrets in them.
 
+## Production deployment
+
+The repository includes a Vercel configuration (`vercel.json`) and a Render
+Blueprint (`render.yaml`). Deploy the frontend from the repository root and the
+backend from the Blueprint; Render's `rootDir` points at `pulseworks-backend`.
+Both platforms provide managed TLS and redirect HTTP requests to HTTPS. The
+frontend sends an HSTS header, and the production API trusts Render's TLS
+proxy so Helmet can send HSTS for HTTPS requests.
+
+1. Create a MongoDB Atlas database and database user. Set Atlas Network Access
+   to allow the Render service's outbound IP ranges (or use a fixed outbound
+   IP configuration); avoid opening access to `0.0.0.0/0` for production.
+2. Deploy the Render Blueprint. In its environment settings, provide the Atlas
+   `MONGODB_URI`, a `FRONTEND_ORIGINS` value, and distinct random values of at
+   least 32 bytes for `JWT_SECRET` and `ADMIN_BOOTSTRAP_SECRET`. Configure
+   Cloudinary and AI variables there too if those features are needed. Do not
+   put backend secrets in Vercel.
+3. Configure custom domains under the same registrable domain, for example
+   `app.example.com` on Vercel and `api.example.com` on Render. This keeps the
+   API's credentialed session cookie same-site while using the existing
+   `SameSite=Lax` policy. The default `vercel.app` and `onrender.com`
+   hostnames are cross-site and are not recommended for reliable cookie
+   authentication.
+4. In Render, set `FRONTEND_ORIGINS` to the exact frontend origin, such as
+   `https://app.example.com` (no path or trailing slash). Production rejects
+   wildcard and non-HTTPS origins. Wait until both custom domains have valid
+   TLS certificates.
+5. In Vercel, set `VITE_API_BASE_URL` to the Render API prefix, such as
+   `https://api.example.com/api`, and set `VITE_APP_NAME` and
+   `VITE_ANALYTICS_API_URL` if desired. Set these for the deployment
+   environment and redeploy; Vite embeds them at build time. The frontend
+   rejects a non-HTTPS API URL in production.
+6. Confirm `https://api.example.com/api/health` returns the healthy response
+   and that the browser's network panel shows successful credentialed API and
+   Socket.io requests from the frontend origin. Register the initial admin
+   using the Render bootstrap secret, then rotate/remove that secret after
+   bootstrap according to your operations policy.
+
 ## API
 
 Successful responses use `{ "success": true, "data": ... }`. List endpoints

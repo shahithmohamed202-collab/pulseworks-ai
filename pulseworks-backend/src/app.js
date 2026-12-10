@@ -14,6 +14,10 @@ export function createApp() {
   const app = express()
   const allowedOrigins = new Set(getAllowedOrigins())
 
+  if (process.env.NODE_ENV === 'production') {
+    app.set('trust proxy', 1)
+  }
+
   app.disable('x-powered-by')
   app.use(helmet({
     contentSecurityPolicy: {
